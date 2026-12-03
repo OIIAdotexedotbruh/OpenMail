@@ -1,0 +1,50 @@
+# ==========================================================================
+#  Postfix – Hauptkonfiguration (main.cf)
+#  BITTE die rot markierten Zeilen an deine Daten anpassen!
+# ==========================================================================
+
+# ---- Identität -----------------------------------------------------------
+# Hostname + Domain des Servers. Ändere beides entsprechend .env!
+myhostname      = mail.example.de
+mydomain        = example.de
+myorigin        = $mydomain
+
+# An diese Adressen gilt der Server als Endpunkt (lokales Delivery).
+# Domain eintragen, für die du Mails empfangen möchtest.
+mydestination   = $myhostname, localhost.$mydomain, localhost, $mydomain
+
+# ---- Netzwerk ------------------------------------------------------------
+inet_interfaces  = all
+inet_protocols  = all
+
+# Vertrauenswürdige Netzwerke (lokal + Docker-Brücken-Netzwerk).
+# Für die Webmail (Roundcube) braucht der SMTP-Submission keine Auth.
+mynetworks      = 127.0.0.0/8 172.16.0.0/12
+
+# ---- Delivery ------------------------------------------------------------
+# Mails werden direkt in das Maildir des Nutzers geliefert.
+home_mailbox    = Maildir/
+recipient_delimiter = +        # Plus-Adressierung wie bei GMX (name+tag@...)
+local_recipient_maps = unix:passwd.byname
+
+# ---- SASL (Authentifizierung über Dovecot) -------------------------------
+smtpd_sasl_type       = dovecot
+smtpd_sasl_path       = private/auth
+smtpd_sasl_auth_enable = yes
+smtpd_sasl_security_options = noanonymous, noplaintext
+
+# ---- TLS (Zertifikate aus ./certs, per Script erzeugt) -------------------
+smtpd_tls_cert_file      = /etc/postfix/certs/mail.crt
+smtpd_tls_key_file       = /etc/postfix/certs/mail.key
+smtpd_tls_security_level = may
+smtp_tls_security_level  = may
+smtpd_tls_received_header = yes
+
+# ---- Relay-Schutz ----------------------------------------------------------
+smtpd_relay_restrictions  = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination
+smtpd_recipient_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination
+smtpd_sender_restrictions  = permit_mynetworks, reject_unknown_sender_domain
+
+# ---- Grenzwerte -----------------------------------------------------------
+message_size_limit = 50M
+rfc_5321_mailbox_size_limit = 50M

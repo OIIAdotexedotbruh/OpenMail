@@ -1,0 +1,8 @@
+# Umgebungs- und secrets
+.env
+certs/
+dovecot-sockets/
+
+# Runtime-Daten
+*.db
+*.log
