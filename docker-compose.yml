@@ -1,0 +1,82 @@
+# ==========================================================================
+#  OpenMail – Docker-Stack für ein GMX-artiges Mailsystem
+#  Services:
+#    postfix   - SMTP-Server (Ports 25, 465, 587)
+#    dovecot   - IMAP/POP3-Server (Ports 143, 993, 110, 995) + SASL-Auth
+#    roundcube - Webmail (Port 8080)
+# ==========================================================================
+
+services:
+  postfix:
+    image: mailu/postfix:latest
+    container_name: openmail-postfix
+    restart: unless-stopped
+    ports:
+      - "25:25"      # SMTP (eingehend)
+      - "465:465"    # SMTPS (ausgehend, TLS)
+      - "587:587"    # Submission (Webmail/Clients, TLS)
+    volumes:
+      - ./postfix/main.cf:/etc/postfix/main.cf:ro
+      - ./postfix/master.cf:/etc/postfix/master.cf:ro
+      - ./certs:/etc/postfix/certs:ro
+      # Gemeinsame Nutzer-Datenbanken (Mail-Accounts = System-User)
+      - /etc/passwd:/etc/passwd:ro
+      - /etc/group:/etc/group:ro
+      # Gemeinsames Mailbox-Verzeichnis (Maildirs liegen auf dem Host)
+      - /home:/home:rw
+      # Gemeinsames Verzeichnis für die Dovecot-SASL-Socket
+      - ./dovecot-sockets:/var/spool/postfix:rw
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+    healthcheck:
+      test: ["CMD", "postqueue", "-q"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  dovecot:
+    image: dovecot/core:latest
+    container_name: openmail-dovecot
+    restart: unless-stopped
+    ports:
+      - "143:143"    # IMAP
+      - "993:993"    # IMAPS
+      - "110:110"    # POP3
+      - "995:995"    # POP3S
+    volumes:
+      - ./dovecot/10-mail.conf:/etc/dovecot/conf.d/10-mail.conf:ro
+      - ./dovecot/10-auth.conf:/etc/dovecot/conf.d/10-auth.conf:ro
+      - ./dovecot/10-master.conf:/etc/dovecot/conf.d/10-master.conf:ro
+      - ./dovecot/10-ssl.conf:/etc/dovecot/conf.d/10-ssl.conf:ro
+      - ./certs:/etc/dovecot/private:ro
+      - /etc/passwd:/etc/passwd:ro
+      - /etc/group:/etc/group:ro
+      - /etc/shadow:/etc/shadow:ro
+      - /home:/home:rw
+      - ./dovecot-sockets:/var/spool/postfix:rw
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+    healthcheck:
+      test: ["CMD", "doveadm", "process", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  roundcube:
+    image: roundcube/roundcubemail:latest
+    container_name: openmail-roundcube
+    restart: unless-stopped
+    ports:
+      - "8080:80"    # Webmail (später via Reverse-Proxy mit TLS säkerhet)
+    volumes:
+      - ./roundcube/config.inc.php:/var/www/html/config/config.inc.php:ro
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+    depends_on:
+      - postfix
+      - dovecot
+
+volumes:
+  postfix-data:
+  dovecot-data:
+  roundcube-data:

@@ -1,0 +1,39 @@
+# ==========================================================================
+#  Postfix – Dienst-Konfiguration (master.cf)
+#  Aktiviert neben dem Standard-SMTP zusätzlich Submission (587) und
+#  SMTPS (465) für authenticated/TLS-Verbindungen von Clients/Webmail.
+# ==========================================================================
+
+# service type  private unpriv  chroot  wakeup  maxproc command + args
+smtp      inet  n       -       y       -       -       smtpd     - smtpd_delay_reject=yes
+smtp/inet  n       -       y       -       -       -       smtpd
+smtp/unix  -       -       y       -       -       -       smtp
+
+smtps     inet  n       -       y       -       -       smtpd     - smtpd_delay_reject=yes
+smtps/inet  n       -       y       -       -       -       smtpd     - smtpd_tls_auth_only=yes
+smtps/unix  -       -       y       -       -       -       smtpd     - smtpd_tls_auth_only=yes
+
+submission/inet n  -       y       -       -       -       smtpd     -
+  smtpd_tls_auth_only=yes
+  smtpd_tls_security_level=encrypt
+  smtpd_sasl_auth_enable=yes
+  smtpd_sasl_type=dovecot
+  smtpd_sasl_path=private/auth
+  smtpd_reject_unlisted_recipient=yes
+
+pickup    unix  n       -       y       60      1       pickup
+cleanup   unix  n       -       y       -       100     1       cleanup
+qmgr      unix  n       -       y       -       200     1       qmgr
+defer,smtp unix -       -       y       -       100     1       defer
+smtp      unix  -       -       y       -       100     1       smtp
+relay     unix  -       -       y       -       -       100     1       relay
+error     unix  -       -       y       -       -       100     1       error
+retry     unix  -       -       y       -       -       100     1       retry
+local     unix  -       n       y       -       100     1       local
+virtual   unix  -       n       y       -       100     1       virtual
+lmtp      unix  -       -       y       -       -       100     1       lmtp
+anvil     unix  -       -       y       -       -       100     1       anvil
+proxy     unix  -       -       y       -       -       100     1       proxy
+proxymap  unix  -       -       n       y       -       100     1       proxymap
+proxywrite unix -       -       n       y       -       100     1       proxywrite
+trivial-rewrite unix -  -       y       -       -       100     1       trivial-rewrite
